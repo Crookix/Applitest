@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Flip 7 — Feuille de score</title>
+
+<!-- PWA / installation sur écran d'accueil -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0d3a2c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flip 7">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --felt-1:#0d3a2c;
+    --felt-2:#123f30;
+    --card:#fbf6ea;
+    --card-shadow:rgba(6,20,15,0.45);
+    --ink:#1b2b22;
+    --ink-soft:#5b6a5f;
+    --gold:#d8a94e;
+    --gold-soft:#f1d7a0;
+    --brick:#b14d3c;
+    --line:rgba(27,43,34,0.12);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    min-height:100dvh;
+    background:
+      repeating-linear-gradient(135deg, rgba(255,255,255,0.02) 0 2px, transparent 2px 8px),
+      radial-gradient(120% 90% at 50% -10%, var(--felt-2), var(--felt-1) 70%);
+    font-family:'Inter', sans-serif;
+    color:var(--ink);
+    display:flex;
+    justify-content:center;
+    padding:calc(24px + env(safe-area-inset-top)) 14px calc(60px + env(safe-area-inset-bottom));
+  }
+  .app{
+    width:100%;
+    max-width:520px;
+  }
+  header{
+    text-align:center;
+    color:var(--card);
+    margin-bottom:18px;
+  }
+  header h1{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:2rem;
+    margin:0 0 2px;
+    letter-spacing:0.5px;
+  }
+  header h1 span{color:var(--gold);}
+  header p{
+    margin:0;
+    font-size:0.85rem;
+    color:rgba(251,246,234,0.65);
+  }
+  .target-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    margin-top:12px;
+    font-size:0.82rem;
+    color:rgba(251,246,234,0.8);
+  }
+  .target-row input{
+    width:64px;
+    text-align:center;
+    font-family:'Baloo 2', sans-serif;
+    font-weight:700;
+    font-size:0.95rem;
+    padding:4px 2px;
+    border-radius:8px;
+    border:1px solid rgba(251,246,234,0.35);
+    background:rgba(255,255,255,0.08);
+    color:var(--card);
+  }
+  .panel{
+    background:var(--card);
+    border-radius:16px;
+    padding:16px;
+    box-shadow:0 10px 24px var(--card-shadow);
+    margin-bottom:16px;
+  }
+  .panel h2{
+    font-family:'Baloo 2', sans-serif;
+    font-size:1rem;
+    margin:0 0 12px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .panel h2 .round-tag{
+    font-size:0.72rem;
+    font-weight:600;
+    color:var(--ink-soft);
+    background:rgba(27,43,34,0.06);
+    padding:3px 9px;
+    border-radius:999px;
+  }
+  .add-player-row{
+    display:flex;
+    gap:8px;
+  }
+  .add-player-row input{
+    flex:1;
+    min-width:0;
+    padding:11px 12px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    font-family:'Inter', sans-serif;
+    font-size:0.95rem;
+    background:#fff;
+  }
+  .add-player-row input:focus{outline:2px solid var(--gold-soft);}
+  button{
+    font-family:'Inter', sans-serif;
+    font-weight:600;
+    cursor:pointer;
+    border:none;
+    border-radius:10px;
+  }
+  .btn-primary{
+    background:var(--ink);
+    color:var(--card);
+    padding:11px 16px;
+    font-size:0.9rem;
+  }
+  .btn-primary:disabled{
+    background:#c8ccc7;
+    cursor:not-allowed;
+  }
+  .btn-gold{
+    background:var(--gold);
+    color:var(--ink);
+    padding:12px 16px;
+    font-size:0.95rem;
+    width:100%;
+  }
+  .btn-gold:disabled{
+    background:#e6d7b3;
+    color:#9a9184;
+    cursor:not-allowed;
+  }
+  .btn-ghost{
+    background:transparent;
+    color:var(--ink-soft);
+    font-size:0.78rem;
+    padding:6px 4px;
+    text-decoration:underline;
+  }
+  .empty-state{
+    text-align:center;
+    color:var(--ink-soft);
+    font-size:0.88rem;
+    padding:10px 4px 4px;
+  }
+  .round-inputs{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    margin-bottom:14px;
+  }
+  .round-input-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .swatch{
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    flex-shrink:0;
+  }
+  .round-input-row label{
+    flex:1;
+    font-size:0.9rem;
+    font-weight:600;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .round-input-row input{
+    width:78px;
+    padding:9px 8px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    font-family:'Baloo 2', sans-serif;
+    font-weight:600;
+    font-size:1rem;
+    text-align:center;
+  }
+  .round-actions{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .scoreboard{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    margin-bottom:16px;
+  }
+  .player-card{
+    position:relative;
+    background:var(--card);
+    border-radius:16px;
+    padding:14px 16px 12px;
+    box-shadow:0 8px 18px var(--card-shadow);
+    border-top:5px solid var(--player-color, var(--gold));
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  .player-card.leader{
+    box-shadow:0 0 0 2px var(--gold), 0 10px 24px var(--card-shadow);
+  }
+  .rank-badge{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:700;
+    font-size:0.78rem;
+    color:#fff;
+    background:var(--player-color, var(--ink-soft));
+    width:26px;
+    height:26px;
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+  }
+  .player-main{
+    flex:1;
+    min-width:0;
+  }
+  .player-name-row{
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .player-name{
+    font-weight:700;
+    font-size:1rem;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .crown{font-size:0.9rem;}
+  .history-strip{
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+    margin-top:5px;
+  }
+  .history-chip{
+    font-size:0.68rem;
+    color:var(--ink-soft);
+    background:rgba(27,43,34,0.06);
+    border-radius:6px;
+    padding:1px 6px;
+  }
+  .history-empty{
+    font-size:0.72rem;
+    color:var(--ink-soft);
+    opacity:0.7;
+    margin-top:5px;
+  }
+  .player-score{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:1.7rem;
+    color:var(--ink);
+    line-height:1;
+    text-align:right;
+    min-width:56px;
+  }
+  .remove-btn{
+    position:absolute;
+    top:8px;
+    right:10px;
+    background:transparent;
+    color:var(--ink-soft);
+    font-size:0.95rem;
+    padding:2px 6px;
+    line-height:1;
+  }
+  .hall-panel h2 .round-tag{white-space:nowrap;}
+  .final-standings, #hallList{
+    text-align:left;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .final-row{
+    display:flex;
+    justify-content:space-between;
+    font-size:0.9rem;
+    padding:7px 10px;
+    border-radius:8px;
+    background:rgba(27,43,34,0.05);
+  }
+  .final-row.win{
+    background:var(--gold-soft);
+    font-weight:700;
+  }
+  .footer-actions{
+    text-align:center;
+    margin-top:6px;
+    display:flex;
+    justify-content:center;
+    gap:18px;
+  }
+  .overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(9,26,20,0.72);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    z-index:10;
+  }
+  .overlay[hidden]{display:none;}
+  .winner-card{
+    background:var(--card);
+    border-radius:20px;
+    padding:28px 24px 22px;
+    max-width:360px;
+    width:100%;
+    text-align:center;
+    box-shadow:0 20px 50px rgba(0,0,0,0.5);
+    animation:popIn .35s ease;
+  }
+  @keyframes popIn{
+    from{transform:scale(0.85); opacity:0;}
+    to{transform:scale(1); opacity:1;}
+  }
+  .winner-card .trophy{font-size:2.4rem;}
+  .winner-card h2{
+    font-family:'Baloo 2', sans-serif;
+    font-size:1.5rem;
+    margin:6px 0 2px;
+  }
+  .winner-card p{
+    color:var(--ink-soft);
+    font-size:0.88rem;
+    margin:0 0 16px;
+  }
+  .winner-card .final-standings{margin-bottom:18px;}
+  @media (prefers-reduced-motion: reduce){
+    .winner-card{animation:none;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Flip <span>7</span></h1>
+    <p>Feuille de score — premier à l'objectif remporte la partie</p>
+    <div class="target-row">
+      <span>Objectif :</span>
+      <input type="number" id="targetInput" value="200" min="1">
+      <span>points</span>
+    </div>
+  </header>
+
+  <section class="panel">
+    <h2>Ajouter un joueur</h2>
+    <div class="add-player-row">
+      <input type="text" id="playerNameInput" placeholder="Nom du joueur" maxlength="24">
+      <button class="btn-primary" id="addPlayerBtn">Ajouter</button>
+    </div>
+  </section>
+
+  <section class="panel" id="roundPanel" hidden>
+    <h2>Manche en cours <span class="round-tag" id="roundTag">Manche 1</span></h2>
+    <div class="round-inputs" id="roundInputs"></div>
+    <div class="round-actions">
+      <button class="btn-ghost" id="undoBtn">↺ Annuler la dernière manche</button>
+    </div>
+    <div style="margin-top:10px;">
+      <button class="btn-gold" id="submitRoundBtn">Valider la manche</button>
+    </div>
+  </section>
+
+  <p class="empty-state" id="emptyState">Ajoute au moins un joueur pour commencer à compter les points.</p>
+
+  <section class="scoreboard" id="scoreboard"></section>
+
+  <section class="panel hall-panel">
+    <h2>🏆 Palmarès <span class="round-tag" id="hallCount">0 partie</span></h2>
+    <div id="hallList"></div>
+  </section>
+
+  <div class="footer-actions">
+    <button class="btn-ghost" id="resetBtn">Réinitialiser la partie</button>
+    <button class="btn-ghost" id="resetHallBtn">Effacer le palmarès</button>
+  </div>
+</div>
+
+<div class="overlay" id="winnerOverlay" hidden>
+  <div class="winner-card">
+    <div class="trophy">🏆</div>
+    <h2 id="winnerName">—</h2>
+    <p id="winnerScore">a atteint l'objectif</p>
+    <div class="final-standings" id="finalStandings"></div>
+    <button class="btn-gold" id="playAgainBtn">Nouvelle partie</button>
+  </div>
+</div>
+
+<script>
+  const COLORS = ['#2F6F6B','#B14D3C','#6B4A73','#C9973B','#35526E','#6E7A3C'];
+  const GAME_KEY = 'flip7_game_v1';
+  const HALL_KEY = 'flip7_hall_v1';
+
+  const state = {
+    target: 200,
+    players: [],
+    rounds: [],
+    winnerIds: []
+  };
+
+  const els = {
+    targetInput: document.getElementById('targetInput'),
+    playerNameInput: document.getElementById('playerNameInput'),
+    addPlayerBtn: document.getElementById('addPlayerBtn'),
+    roundPanel: document.getElementById('roundPanel'),
+    roundInputs: document.getElementById('roundInputs'),
+    roundTag: document.getElementById('roundTag'),
+    submitRoundBtn: document.getElementById('submitRoundBtn'),
+    undoBtn: document.getElementById('undoBtn'),
+    emptyState: document.getElementById('emptyState'),
+    scoreboard: document.getElementById('scoreboard'),
+    resetBtn: document.getElementById('resetBtn'),
+    resetHallBtn: document.getElementById('resetHallBtn'),
+    hallCount: document.getElementById('hallCount'),
+    hallList: document.getElementById('hallList'),
+    winnerOverlay: document.getElementById('winnerOverlay'),
+    winnerName: document.getElementById('winnerName'),
+    winnerScore: document.getElementById('winnerScore'),
+    finalStandings: document.getElementById('finalStandings'),
+    playAgainBtn: document.getElementById('playAgainBtn')
+  };
+
+  let nextId = 1;
+
+  function safeGet(key){
+    try{ return localStorage.getItem(key); }catch(e){ return null; }
+  }
+  function safeSet(key, value){
+    try{ localStorage.setItem(key, value); }catch(e){ /* stockage indisponible, on continue sans persister */ }
+  }
+
+  function saveGame(){
+    safeSet(GAME_KEY, JSON.stringify({
+      target: state.target,
+      players: state.players,
+      rounds: state.rounds,
+      winnerIds: state.winnerIds,
+      nextId
+    }));
+  }
+
+  function loadGame(){
+    const raw = safeGet(GAME_KEY);
+    if(!raw) return;
+    try{
+      const data = JSON.parse(raw);
+      state.target = data.target || 200;
+      state.players = data.players || [];
+      state.rounds = data.rounds || [];
+      state.winnerIds = data.winnerIds || [];
+      nextId = data.nextId || (state.players.reduce((m,p) => Math.max(m,p.id), 0) + 1);
+      els.targetInput.value = state.target;
+    }catch(e){ /* état sauvegardé illisible, on repart d'une partie vierge */ }
+  }
+
+  function loadHall(){
+    const raw = safeGet(HALL_KEY);
+    if(!raw) return [];
+    try{ return JSON.parse(raw); }catch(e){ return []; }
+  }
+  function saveHall(hall){
+    safeSet(HALL_KEY, JSON.stringify(hall));
+  }
+
+  function addPlayer(name){
+    const trimmed = name.trim();
+    if(!trimmed) return;
+    state.players.push({
+      id: nextId++,
+      name: trimmed,
+      total: 0,
+      history: [],
+      color: COLORS[(state.players.length) % COLORS.length]
+    });
+    render();
+  }
+
+  function removePlayer(id){
+    state.players = state.players.filter(p => p.id !== id);
+    render();
+  }
+
+  function submitRound(){
+    if(state.winnerIds.length) return;
+    const scores = {};
+    state.players.forEach(p => {
+      const input = document.getElementById('round-input-' + p.id);
+      const val = input && input.value.trim() !== '' ? parseInt(input.value, 10) : 0;
+      scores[p.id] = isNaN(val) ? 0 : val;
+    });
+    state.rounds.push(scores);
+    state.players.forEach(p => {
+      p.total += scores[p.id];
+      p.history.push(scores[p.id]);
+    });
+    checkWinner();
+    if(state.winnerIds.length){
+      recordVictory();
+    }
+    render();
+  }
+
+  function undoLastRound(){
+    if(!state.rounds.length) return;
+    const last = state.rounds.pop();
+    state.players.forEach(p => {
+      const val = last[p.id] || 0;
+      p.total -= val;
+      p.history.pop();
+    });
+    state.winnerIds = [];
+    render();
+  }
+
+  function checkWinner(){
+    const target = state.target;
+    const reached = state.players.filter(p => p.total >= target);
+    if(reached.length){
+      const maxScore = Math.max(...reached.map(p => p.total));
+      state.winnerIds = reached.filter(p => p.total === maxScore).map(p => p.id);
+    }
+  }
+
+  function recordVictory(){
+    const winners = state.players.filter(p => state.winnerIds.includes(p.id));
+    if(!winners.length) return;
+    const hall = loadHall();
+    hall.push({
+      names: winners.map(w => w.name),
+      score: winners[0].total,
+      date: new Date().toISOString()
+    });
+    saveHall(hall);
+  }
+
+  function resetGame(){
+    state.players = [];
+    state.rounds = [];
+    state.winnerIds = [];
+    nextId = 1;
+    els.playerNameInput.value = '';
+    render();
+  }
+
+  function sortedPlayers(){
+    return [...state.players].sort((a,b) => b.total - a.total);
+  }
+
+  function renderHall(){
+    const hall = loadHall();
+    els.hallCount.textContent = hall.length + (hall.length > 1 ? ' parties' : ' partie');
+    if(!hall.length){
+      els.hallList.innerHTML = '<div class="history-empty">Aucune victoire enregistrée pour l\'instant.</div>';
+      return;
+    }
+    const counts = {};
+    hall.forEach(entry => (entry.names || []).forEach(n => { counts[n] = (counts[n] || 0) + 1; }));
+    const ranked = Object.entries(counts).sort((a,b) => b[1] - a[1]);
+    els.hallList.innerHTML = ranked.map(([name, count], idx) => `
+      <div class="final-row ${idx === 0 ? 'win' : ''}">
+        <span>${idx === 0 ? '👑 ' : ''}${escapeHtml(name)}</span>
+        <span>${count} ${count > 1 ? 'victoires' : 'victoire'}</span>
+      </div>
+    `).join('');
+  }
+
+  function render(){
+    state.target = parseInt(els.targetInput.value, 10) || 200;
+
+    els.emptyState.hidden = state.players.length > 0;
+    els.roundPanel.hidden = state.players.length === 0;
+
+    els.roundTag.textContent = 'Manche ' + (state.rounds.length + 1);
+    els.roundInputs.innerHTML = '';
+    state.players.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'round-input-row';
+      row.innerHTML = `
+        <span class="swatch" style="background:${p.color}"></span>
+        <label for="round-input-${p.id}">${escapeHtml(p.name)}</label>
+        <input type="number" id="round-input-${p.id}" inputmode="numeric" placeholder="0">
+      `;
+      els.roundInputs.appendChild(row);
+    });
+    els.submitRoundBtn.disabled = state.players.length === 0 || state.winnerIds.length > 0;
+    els.undoBtn.style.visibility = state.rounds.length ? 'visible' : 'hidden';
+
+    els.scoreboard.innerHTML = '';
+    const ordered = sortedPlayers();
+    ordered.forEach((p, idx) => {
+      const isLeader = idx === 0 && p.total > 0 && !state.winnerIds.length;
+      const isWinner = state.winnerIds.includes(p.id);
+      const card = document.createElement('div');
+      card.className = 'player-card' + (isLeader || isWinner ? ' leader' : '');
+      card.style.setProperty('--player-color', p.color);
+
+      const historyHtml = p.history.length
+        ? `<div class="history-strip">${p.history.map((h,i) => `<span class="history-chip">M${i+1}: ${h}</span>`).join('')}</div>`
+        : `<div class="history-empty">Aucune manche jouée</div>`;
+
+      card.innerHTML = `
+        <button class="remove-btn" data-remove="${p.id}" aria-label="Retirer ${escapeHtml(p.name)}">✕</button>
+        <div class="rank-badge">${idx+1}</div>
+        <div class="player-main">
+          <div class="player-name-row">
+            <span class="player-name">${escapeHtml(p.name)}</span>
+            ${isWinner ? '<span class="crown">👑</span>' : (isLeader ? '<span class="crown">🔥</span>' : '')}
+          </div>
+          ${historyHtml}
+        </div>
+        <div class="player-score">${p.total}</div>
+      `;
+      els.scoreboard.appendChild(card);
+    });
+
+    document.querySelectorAll('[data-remove]').forEach(btn => {
+      btn.addEventListener('click', () => removePlayer(parseInt(btn.dataset.remove, 10)));
+    });
+
+    if(state.winnerIds.length){
+      const winners = state.players.filter(p => state.winnerIds.includes(p.id));
+      els.winnerOverlay.hidden = false;
+      els.winnerName.textContent = winners.map(w => w.name).join(' & ');
+      els.winnerScore.textContent = (winners.length > 1 ? 'sont ex æquo avec ' : 'a atteint ') + winners[0].total + ' points';
+      els.finalStandings.innerHTML = sortedPlayers().map(p => `
+        <div class="final-row ${state.winnerIds.includes(p.id) ? 'win' : ''}">
+          <span>${escapeHtml(p.name)}</span><span>${p.total}</span>
+        </div>
+      `).join('');
+    } else {
+      els.winnerOverlay.hidden = true;
+    }
+
+    renderHall();
+    saveGame();
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  els.addPlayerBtn.addEventListener('click', () => {
+    addPlayer(els.playerNameInput.value);
+    els.playerNameInput.value = '';
+    els.playerNameInput.focus();
+  });
+  els.playerNameInput.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){
+      addPlayer(els.playerNameInput.value);
+      els.playerNameInput.value = '';
+    }
+  });
+  els.submitRoundBtn.addEventListener('click', submitRound);
+  els.undoBtn.addEventListener('click', undoLastRound);
+  els.resetBtn.addEventListener('click', () => {
+    if(state.players.length === 0 || confirm('Réinitialiser la partie en cours et effacer les scores ? (le palmarès des victoires est conservé)')){
+      resetGame();
+    }
+  });
+  els.resetHallBtn.addEventListener('click', () => {
+    if(confirm('Effacer définitivement le palmarès des victoires ?')){
+      saveHall([]);
+      renderHall();
+    }
+  });
+  els.playAgainBtn.addEventListener('click', resetGame);
+  els.targetInput.addEventListener('change', () => {
+    state.winnerIds = [];
+    checkWinner();
+    render();
+  });
+
+  loadGame();
+  render();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
