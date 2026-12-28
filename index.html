@@ -126,6 +126,11 @@
     background:#fff;
   }
   .add-player-row input:focus{outline:2px solid var(--gold-soft);}
+  .known-players{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;}
+  .known-players[hidden]{display:none;}
+  .known-label{font-size:0.8rem;color:var(--ink-soft);}
+  .known-chip{font-family:'Inter', sans-serif;font-size:0.85rem;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;}
+  .known-chip:hover{border-color:var(--gold-soft);}
   button{
     font-family:'Inter', sans-serif;
     font-weight:600;
@@ -385,6 +390,7 @@
       <input type="text" id="playerNameInput" placeholder="Nom du joueur" maxlength="24">
       <button class="btn-primary" id="addPlayerBtn">Ajouter</button>
     </div>
+    <div class="known-players" id="knownPlayers" hidden></div>
   </section>
 
   <section class="panel" id="roundPanel" hidden>
@@ -427,6 +433,7 @@
   const COLORS = ['#2F6F6B','#B14D3C','#6B4A73','#C9973B','#35526E','#6E7A3C'];
   const GAME_KEY = 'flip7_game_v1';
   const HALL_KEY = 'flip7_hall_v1';
+  const KNOWN_KEY = 'flip7_known_players_v1';
 
   const state = {
     target: 200,
@@ -499,17 +506,62 @@
     safeSet(HALL_KEY, JSON.stringify(hall));
   }
 
+  function loadKnown(){
+    const raw = safeGet(KNOWN_KEY);
+    if(!raw) return [];
+    try{
+      const list = JSON.parse(raw);
+      return Array.isArray(list) ? list.filter(n => typeof n === 'string') : [];
+    }catch(e){ return []; }
+  }
+  function saveKnown(list){
+    safeSet(KNOWN_KEY, JSON.stringify(list));
+  }
+
+  // Joueurs déjà vus : les plus récents d'abord, sans doublon (casse ignorée), palmarès inclus.
+  function knownPlayers(){
+    const seen = new Map();
+    const add = n => {
+      const name = String(n ?? '').trim();
+      const key = name.toLowerCase();
+      if(name && !seen.has(key)) seen.set(key, name);
+    };
+    loadKnown().forEach(add);
+    loadHall().forEach(entry => (entry.names || []).forEach(add));
+    return [...seen.values()];
+  }
+
+  function rememberPlayer(name){
+    const rest = knownPlayers().filter(n => n.toLowerCase() !== name.toLowerCase());
+    saveKnown([name, ...rest]);
+  }
+
   function addPlayer(name){
-    const trimmed = name.trim();
-    if(!trimmed) return;
+    const typed = name.trim();
+    if(!typed) return;
+    // Même nom qu'avant : on réutilise l'orthographe enregistrée.
+    const existing = knownPlayers().find(n => n.toLowerCase() === typed.toLowerCase()) || typed;
+    if(state.players.some(p => p.name.toLowerCase() === existing.toLowerCase())) return;
+    rememberPlayer(existing);
     state.players.push({
       id: nextId++,
-      name: trimmed,
+      name: existing,
       total: 0,
       history: [],
       color: COLORS[(state.players.length) % COLORS.length]
     });
     render();
+  }
+
+  // Affiche les joueurs déjà vus qui ne sont pas encore dans la partie en cours.
+  function renderKnown(){
+    const box = document.getElementById('knownPlayers');
+    const inGame = new Set(state.players.map(p => p.name.toLowerCase()));
+    const names = knownPlayers().filter(n => !inGame.has(n.toLowerCase()));
+    box.hidden = names.length === 0;
+    box.innerHTML = names.length
+      ? '<span class="known-label">Déjà joué :</span>' + names.map(n => `<button type="button" class="known-chip" data-name="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')
+      : '';
   }
 
   function removePlayer(id){
@@ -619,6 +671,7 @@
       `;
       els.roundInputs.appendChild(row);
     });
+    renderKnown();
     els.submitRoundBtn.disabled = state.players.length === 0 || state.winnerIds.length > 0;
     els.undoBtn.style.visibility = state.rounds.length ? 'visible' : 'hidden';
 
@@ -677,6 +730,11 @@
     div.textContent = str;
     return div.innerHTML;
   }
+
+  document.getElementById('knownPlayers').addEventListener('click', e => {
+    const chip = e.target.closest('.known-chip');
+    if(chip) addPlayer(chip.dataset.name);
+  });
 
   els.addPlayerBtn.addEventListener('click', () => {
     addPlayer(els.playerNameInput.value);
