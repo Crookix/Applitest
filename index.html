@@ -130,7 +130,14 @@
   .known-players[hidden]{display:none;}
   .known-label{font-size:0.8rem;color:var(--ink-soft);}
   .known-chip{font-family:'Inter', sans-serif;font-size:0.85rem;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;}
+  .known-chip{min-height:32px;}
   .known-chip:hover{border-color:var(--gold-soft);}
+  .known-item{display:inline-flex;align-items:center;gap:2px;}
+  .known-count{opacity:0.7;}
+  .known-forget{font-family:'Inter', sans-serif;min-width:32px;min-height:32px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink-soft);font-size:1rem;line-height:1;cursor:pointer;padding:0;}
+  .known-forget:hover{color:#B14D3C;border-color:#B14D3C;}
+  .known-chip:focus-visible,.known-forget:focus-visible,.btn-primary:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px;}
+  .player-msg{font-size:0.85rem;color:#B14D3C;min-height:1.3em;margin:8px 0 0;}
   button{
     font-family:'Inter', sans-serif;
     font-weight:600;
@@ -390,7 +397,8 @@
       <input type="text" id="playerNameInput" placeholder="Nom du joueur" maxlength="24">
       <button class="btn-primary" id="addPlayerBtn">Ajouter</button>
     </div>
-    <div class="known-players" id="knownPlayers" hidden></div>
+    <div class="known-players" id="knownPlayers" role="group" aria-label="Joueurs déjà joués" hidden></div>
+    <p class="player-msg" id="playerMsg" role="status" aria-live="polite"></p>
   </section>
 
   <section class="panel" id="roundPanel" hidden>
@@ -506,46 +514,78 @@
     safeSet(HALL_KEY, JSON.stringify(hall));
   }
 
+  // Liste des joueurs déjà vus : [{name, games}], le plus récent en premier.
   function loadKnown(){
     const raw = safeGet(KNOWN_KEY);
     if(!raw) return [];
     try{
       const list = JSON.parse(raw);
-      return Array.isArray(list) ? list.filter(n => typeof n === 'string') : [];
+      if(!Array.isArray(list)) return [];
+      return list
+        .map(e => typeof e === 'string' ? { name: e, games: 0 } : { name: String(e?.name ?? ''), games: Number(e?.games) || 0 })
+        .filter(e => e.name.trim());
     }catch(e){ return []; }
   }
   function saveKnown(list){
     safeSet(KNOWN_KEY, JSON.stringify(list));
   }
-
-  // Joueurs déjà vus : les plus récents d'abord, sans doublon (casse ignorée), palmarès inclus.
   function knownPlayers(){
-    const seen = new Map();
-    const add = n => {
-      const name = String(n ?? '').trim();
-      const key = name.toLowerCase();
-      if(name && !seen.has(key)) seen.set(key, name);
-    };
-    loadKnown().forEach(add);
-    loadHall().forEach(entry => (entry.names || []).forEach(add));
-    return [...seen.values()];
+    return loadKnown();
   }
 
+  // Ajoute au premier chargement les gagnants du palmarès absents de la liste (anciennes parties).
+  function seedKnownFromHall(){
+    const list = loadKnown();
+    const keys = new Set(list.map(e => e.name.toLowerCase()));
+    let changed = false;
+    loadHall().forEach(entry => (entry.names || []).forEach(n => {
+      const name = String(n ?? '').trim();
+      const key = name.toLowerCase();
+      if(name && !keys.has(key)){ keys.add(key); list.push({ name, games: 0 }); changed = true; }
+    }));
+    if(changed) saveKnown(list);
+  }
+
+  // Met le joueur en tête de liste et renvoie l'orthographe enregistrée.
   function rememberPlayer(name){
-    const rest = knownPlayers().filter(n => n.toLowerCase() !== name.toLowerCase());
-    saveKnown([name, ...rest]);
+    const list = loadKnown();
+    const i = list.findIndex(e => e.name.toLowerCase() === name.toLowerCase());
+    const entry = i >= 0 ? list.splice(i, 1)[0] : { name, games: 0 };
+    saveKnown([entry, ...list]);
+    return entry.name;
+  }
+
+  function forgetPlayer(name){
+    saveKnown(loadKnown().filter(e => e.name.toLowerCase() !== name.toLowerCase()));
+  }
+
+  function countGames(names){
+    const list = loadKnown();
+    names.forEach(n => {
+      const entry = list.find(e => e.name.toLowerCase() === String(n).toLowerCase());
+      if(entry) entry.games += 1;
+    });
+    saveKnown(list);
+  }
+
+  function setPlayerMsg(text){
+    document.getElementById('playerMsg').textContent = text;
   }
 
   function addPlayer(name){
     const typed = name.trim();
     if(!typed) return;
-    // Même nom qu'avant : on réutilise l'orthographe enregistrée.
-    const existing = knownPlayers().find(n => n.toLowerCase() === typed.toLowerCase()) || typed;
-    if(state.players.some(p => p.name.toLowerCase() === existing.toLowerCase())) return;
-    rememberPlayer(existing);
+    // Même nom qu'avant (casse ignorée) : on réutilise l'orthographe enregistrée.
+    const saved = knownPlayers().find(e => e.name.toLowerCase() === typed.toLowerCase());
+    const finalName = saved ? saved.name : typed;
+    if(state.players.some(p => p.name.toLowerCase() === finalName.toLowerCase())){
+      setPlayerMsg(`« ${finalName} » est déjà dans la partie.`);
+      return;
+    }
+    setPlayerMsg('');
     state.players.push({
       id: nextId++,
-      name: existing,
+      name: rememberPlayer(finalName),
       total: 0,
       history: [],
       color: COLORS[(state.players.length) % COLORS.length]
@@ -557,10 +597,14 @@
   function renderKnown(){
     const box = document.getElementById('knownPlayers');
     const inGame = new Set(state.players.map(p => p.name.toLowerCase()));
-    const names = knownPlayers().filter(n => !inGame.has(n.toLowerCase()));
-    box.hidden = names.length === 0;
-    box.innerHTML = names.length
-      ? '<span class="known-label">Déjà joué :</span>' + names.map(n => `<button type="button" class="known-chip" data-name="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')
+    const entries = knownPlayers().filter(e => !inGame.has(e.name.toLowerCase()));
+    box.hidden = entries.length === 0;
+    box.innerHTML = entries.length
+      ? '<span class="known-label">Déjà joué :</span>' + entries.map(e => {
+          const n = escapeHtml(e.name).replace(/"/g, '&quot;');
+          const count = e.games === 1 ? '1 partie' : `${e.games} parties`;
+          return `<span class="known-item"><button type="button" class="known-chip" data-name="${n}" aria-label="Ajouter ${n} à la partie (${count})">${n}<span class="known-count" aria-hidden="true"> · ${e.games}</span></button><button type="button" class="known-forget" data-forget="${n}" aria-label="Oublier ${n}" title="Oublier ${n}">×</button></span>`;
+        }).join('')
       : '';
   }
 
@@ -620,6 +664,7 @@
       date: new Date().toISOString()
     });
     saveHall(hall);
+    countGames(state.players.map(p => p.name));
   }
 
   function resetGame(){
@@ -733,7 +778,15 @@
 
   document.getElementById('knownPlayers').addEventListener('click', e => {
     const chip = e.target.closest('.known-chip');
-    if(chip) addPlayer(chip.dataset.name);
+    const forget = e.target.closest('.known-forget');
+    if(chip){
+      addPlayer(chip.dataset.name);
+      els.playerNameInput.focus();
+    } else if(forget){
+      forgetPlayer(forget.dataset.forget);
+      renderKnown();
+      els.playerNameInput.focus();
+    }
   });
 
   els.addPlayerBtn.addEventListener('click', () => {
@@ -767,6 +820,7 @@
     render();
   });
 
+  seedKnownFromHall();
   loadGame();
   render();
 
